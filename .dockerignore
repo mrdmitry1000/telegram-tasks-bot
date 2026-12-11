@@ -1,0 +1,17 @@
+.git
+.venv
+__pycache__
+**/__pycache__
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
+tasks-backups/
+data/
+.env
+.DS_Store
+tests/
+deploy/
+*.md
+.cursor/
+.gitignore

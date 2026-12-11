@@ -1,0 +1,9 @@
+.venv/
+*.db
+*.db-wal
+*.db-shm
+tasks-backups/
+data/
+.env
+__pycache__/
+/deploy/fleet/inventory/

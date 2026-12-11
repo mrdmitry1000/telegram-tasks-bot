@@ -1,0 +1,39 @@
+# proxy-server: host-сеть, существующий Caddy на 127.0.0.1:8904, без build.
+# В /opt/tasks-bot-docker используется .env с образом и UID/GID бота.
+name: tasks-bot
+
+services:
+  app:
+    image: ${TASKS_IMAGE:?TASKS_IMAGE is required}
+    platform: linux/${TASKS_ARCH:-amd64}
+    container_name: tasks-bot
+    network_mode: host
+    user: "${TASKS_UID:?}:${TASKS_GID:?}"
+    env_file:
+      - ${TASKS_ENV_FILE:-/etc/tasks-bot/tasks.env}
+    environment:
+      TASKS_HOST: "127.0.0.1"
+    volumes:
+      - type: bind
+        source: /var/lib/tasks-bot
+        target: /var/lib/tasks-bot
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8904/', timeout=5)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 25s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped

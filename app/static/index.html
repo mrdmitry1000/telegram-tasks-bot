@@ -1,0 +1,1416 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Задачи</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    font-size: var(--app-text-size, 100%);
+    --bg: var(--tg-theme-bg-color, #fff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f2f5);
+    --text: var(--tg-theme-text-color, #111);
+    --hint: var(--tg-theme-hint-color, #60646c);
+    --link: var(--tg-theme-link-color, #2a7ae2);
+    --accent: var(--tg-theme-button-color, #2065bc);
+    --accent-text: var(--tg-theme-button-text-color, #fff);
+    --danger: var(--tg-theme-destructive-text-color, #b92525);
+    --done: #2e9e5b;                       /* выполненный пункт чек-листа */
+    --done-bg: rgba(46, 158, 91, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: var(--tg-theme-bg-color, #17212b);
+      --bg2: var(--tg-theme-secondary-bg-color, #232e3c);
+      --text: var(--tg-theme-text-color, #f1f5f9);
+      --hint: var(--tg-theme-hint-color, #adbece);
+      --link: var(--tg-theme-link-color, #94c6ff);
+      --danger: var(--tg-theme-destructive-text-color, #ff9494);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 1.0625rem/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { padding: 16px 16px max(24px, env(safe-area-inset-bottom)); max-width: 900px; margin: 0 auto;
+         container-type: inline-size; overflow-wrap: anywhere; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--link); outline-offset: 2px;
+  }
+  .bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
+         gap: 8px; margin-bottom: 16px; }
+  .bar button { min-height: 44px; padding: 6px 2px; border: 0; border-radius: 10px;
+                background: var(--bg2); font-size: 0.9375rem; font-weight: 600; }
+  .bar button.on { background: var(--accent); color: var(--accent-text); }
+  .bar .new { font-size: 1.4375rem; background: var(--accent); color: var(--accent-text); }
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 0; border-radius: 10px;
+                            background: var(--bg2); min-width: 0; min-height: 44px; font-size: 1rem; }
+  input::placeholder, textarea::placeholder { color: var(--hint); opacity: 1; }
+  select { text-overflow: ellipsis; }
+  textarea { min-height: max(90px, 5.625rem); resize: vertical; }
+  .filters .wide { grid-column: 1 / -1; }
+  .period { display: flex; align-items: center; gap: 6px; color: var(--hint); font-size: 0.9375rem;
+            min-width: 0; white-space: nowrap; overflow-wrap: normal; }
+  .period input { flex: 1 1 0; padding-inline: 6px; }
+  @container (max-width: 20.5rem) {
+    .filters #f-executor, .filters #f-status { grid-column: 1 / -1; }
+  }
+  .list-tools { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 16px; }
+  #schedules { flex: 1; text-align: left; }
+  #text-size { flex: 0 0 auto; min-width: 44px; font-weight: 600; }
+  .row { padding: 10px 12px; border-radius: 12px; background: var(--bg2); margin-bottom: 8px; cursor: pointer; }
+  .row .meta { color: var(--hint); font-size: 0.9375rem; display: flex; gap: 8px; flex-wrap: wrap; }
+  .row .text { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+               -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .over { color: var(--danger); }
+  .muted { color: var(--hint); font-size: 0.9375rem; }
+  .empty { color: var(--hint); text-align: center; padding: 24px 0; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+  th, td { padding: 6px 3px; text-align: right; border-bottom: 1px solid var(--bg2); white-space: nowrap; }
+  td:first-child { white-space: normal; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--hint); font-weight: normal; }
+  h2 { font-size: 1.25rem; margin: 4px 0 8px; }
+  .body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 16px; }
+  dl { display: grid; grid-template-columns: fit-content(36%) minmax(0, 1fr);
+       gap: 8px 12px; margin: 0 0 16px; font-size: 1rem; overflow-wrap: anywhere; }
+  dt { color: var(--hint); }
+  dd { min-width: 0; margin: 0; white-space: pre-wrap; }
+  .task-meta { background: var(--bg2); border-radius: 12px; padding: 12px; }
+  #task-schedule { display: block; margin-top: 8px; background: var(--bg); }
+  @container (max-width: 28rem) {
+    .task-meta { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .task-meta dt { font-size: 0.875rem; }
+    .task-meta dd + dt { margin-top: 8px; }
+  }
+  .log { list-style: none; padding: 0; margin: 0; }
+  .log li { padding: 6px 0; border-bottom: 1px solid var(--bg2); font-size: 1rem; }
+  .photos { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .photos img { max-width: 100%; max-height: 240px; border-radius: 8px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+  .btn { min-height: 44px; max-width: 100%; padding: 10px 12px; border: 0; border-radius: 10px;
+         background: var(--bg2); cursor: pointer; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .btn.main { background: var(--accent); color: var(--accent-text); }
+  .btn.danger { color: var(--danger); }
+  .btn:disabled { opacity: .5; }
+  .display-settings {
+    width: min(400px, calc(100% - 24px)); max-height: calc(100% - 24px);
+    padding: 16px; border: 0; border-radius: 14px; background: var(--bg); color: var(--text);
+    overflow: auto; overflow-wrap: anywhere; overscroll-behavior: contain;
+  }
+  .display-settings::backdrop { background: rgb(0 0 0 / 40%); }
+  .text-sizes { display: grid; gap: 8px; margin: 12px 0 16px; }
+  .text-sizes label {
+    display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px;
+    border-radius: 10px; background: var(--bg2); cursor: pointer;
+  }
+  .text-sizes input { flex: 0 0 auto; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent); }
+  .display-settings .main { width: 100%; }
+  .schedule-list { display: grid; gap: 10px; margin-top: 12px; }
+  .schedule-item { display: grid; gap: 4px; padding: 12px 14px; text-align: left; }
+  .schedule-item span { color: var(--hint); font-size: 0.875rem; }
+  .schedule-info { background: var(--bg2); border-radius: 12px; padding: 12px 14px; margin: 0; }
+  .schedule-info p { margin: 0; }
+  .schedule-info p + p { margin-top: 8px; }
+  .schedule-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .task-actions { --action-gap: 10px; gap: var(--action-gap); }
+  .task-actions > .btn { flex: 1 1 calc((100% - var(--action-gap)) / 2); min-width: 0; }
+  .task-actions > .main, .due-actions { flex-basis: 100%; }
+  .due-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--action-gap); }
+  #new-form > .main, #repeat-form > .main, #cl-new > .main { width: 100%; }
+  .panel { background: var(--bg2); border-radius: 12px; padding: 14px; margin: 16px 0; }
+  .panel input, .panel select, .panel textarea { background: var(--bg); }
+  .panel .btn:not(.main) { background: var(--bg); }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; color: var(--text); font-size: 0.9375rem; font-weight: 600; margin-bottom: 6px; }
+  .field label > select { margin-top: 6px; font-weight: 400; }
+  .field p { margin: 8px 0 0; }
+  .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .chips button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 10px;
+                  background: var(--bg2); font-size: 0.875rem; }
+  .panel .chips button { background: var(--bg); }
+  .field.check, .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+  .check input { width: 20px; height: 20px; min-height: 0; flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
+  .files li { font-size: 1rem; overflow-wrap: anywhere; }
+  .files li .btn { margin: 4px 0; }
+  input[type="file"]::file-selector-button {
+    min-height: 36px; margin-inline-end: 8px; padding: 6px 10px;
+    border: 0; border-radius: 8px; background: var(--bg2); color: var(--text); font: inherit;
+  }
+  .back { border: 0; background: none; color: var(--link); padding: 0; margin-bottom: 8px; }
+  .error { color: var(--danger); padding: 8px 0; }
+  .saved { background: var(--accent); color: var(--accent-text); border-radius: 10px; padding: 8px 12px;
+           margin-bottom: 10px; text-align: center; }
+  .cl-list { list-style: none; padding: 0; margin: 0 0 12px; }
+  .cl-item { display: flex; gap: 6px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--bg2); }
+  .cl-mark { font-size: 1.5rem; line-height: 1; background: none; border: 0; padding: 0 2px;
+             min-width: 44px; min-height: 44px; color: var(--text); }
+  .cl-text { flex: 1; min-width: 0; padding-top: 3px; overflow-wrap: anywhere; font-size: 0.9375rem; cursor: pointer; }
+  .cl-meta { color: var(--hint); font-size: 0.75rem; }
+  .cl-head { display: flex; align-items: flex-start; gap: 8px; }
+  .cl-head h2 { flex: 1; min-width: 0; }
+  .cl-menu { min-width: 44px; min-height: 44px; border: 0; background: var(--bg2); border-radius: 10px;
+             font-size: 1.25rem; padding: 2px 12px; color: var(--text); }
+  .sheet-back { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 10;
+                display: flex; align-items: flex-end; }
+  .sheet { width: 100%; max-height: 100%; overflow-y: auto; background: var(--bg); border-radius: 14px 14px 0 0;
+           padding: 12px 16px max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+  .sheet > * { flex-shrink: 0; }
+  .sheet-title { color: var(--hint); font-size: 0.875rem; overflow-wrap: anywhere; }
+  .sheet .btn { width: 100%; text-align: left; }
+  .cl-item.done { background: var(--done-bg); border-radius: 8px; }
+  .cl-item.done .cl-text > span { text-decoration: line-through; color: var(--done); }
+  .cl-item.done .cl-mark { color: var(--done); }
+  .cl-item.skipped .cl-text > span { color: var(--hint); }
+  .cl-add { display: flex; gap: 8px; margin-bottom: 8px; }
+  .cl-draft { padding-left: 22px; margin: 6px 0; }
+  .cl-draft li { margin-bottom: 4px; }
+  .cl-draft .btn { padding: 2px 8px; margin-left: 6px; }
+  /* Команда задачи и общая лента «обсуждение и история» */
+  .co select + select { margin-top: 6px; }
+  .team { display: flex; flex-direction: column; gap: 4px; }
+  .member { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; align-items: baseline; }
+  .member .st { grid-column: 2; color: var(--hint); font-size: 0.875rem; }
+  .member.done .st { color: var(--done); }
+  .feed { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
+  .feed .ev { color: var(--hint); font-size: 0.875rem; padding: 0 2px; overflow-wrap: anywhere; }
+  .feed .ev details { display: inline; }
+  .feed .ev summary { display: inline; cursor: pointer; color: var(--link); }
+  .feed .ev details[open] summary { display: block; }
+  .feed .msg { background: var(--bg2); border-radius: 12px; padding: 8px 12px; }
+  .feed .msg-head { font-size: 0.875rem; color: var(--hint); }
+  .feed .msg-head b { color: var(--text); font-weight: 600; }
+  .feed .msg-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cmt { display: flex; gap: 8px; align-items: flex-end; }
+  .cmt textarea { min-height: max(44px, 2.75rem); flex: 1; }
+  [hidden] { display: none !important; }
+
+  /* При крупном шрифте доступная ширина в rem уменьшается. */
+  @container (max-width: 16rem) {
+    .bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filters .period { grid-column: 1 / -1; }
+    /* Встроенное поле не переносит дату и время по строкам. */
+    input[type="datetime-local"] { font-size: min(1rem, 8.5cqi); }
+    .due-actions, .chips { grid-template-columns: minmax(0, 1fr); }
+    .task-actions > .btn { flex-basis: 100%; }
+    .cmt { flex-direction: column; align-items: stretch; }
+    .panel .actions .btn { flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div id="error" class="error" hidden></div>
+
+  <section id="list">
+    <div class="bar">
+      <button data-tab="tasks" class="on" aria-pressed="true">Задачи</button>
+      <button data-tab="summary" aria-pressed="false">Сводка</button>
+      <button data-tab="checklists" aria-pressed="false">Списки</button>
+      <button class="new" id="new" title="Новая задача" aria-label="Новая задача">＋</button>
+    </div>
+    <div class="filters">
+      <select id="f-executor" aria-label="Исполнитель" data-only="tasks"><option value="0">Все исполнители</option></select>
+      <select id="f-status" aria-label="Статус задачи" data-only="tasks">
+        <option value="open">Открытые</option>
+        <option value="overdue">Просроченные</option>
+        <option value="done">Выполненные</option>
+        <option value="failed">Невыполненные</option>
+        <option value="closed">Закрытые</option>
+        <option value="all">Все</option>
+      </select>
+      <label class="period" data-only="tasks summary">с <input id="f-since" type="date"></label>
+      <label class="period" data-only="tasks summary">по <input id="f-until" type="date"></label>
+      <select id="c-status" class="wide" data-only="checklists" hidden>
+        <option value="open">Открытые</option>
+        <option value="done">Выполненные</option>
+        <option value="all">Все</option>
+      </select>
+      <input id="f-q" class="wide" type="search" aria-label="Поиск по тексту" placeholder="Поиск по тексту" data-only="tasks">
+    </div>
+    <div class="list-tools">
+      <button class="btn" id="schedules" data-only="tasks">↻ Расписания задач</button>
+      <button class="btn" type="button" id="text-size" aria-label="Размер текста"
+        title="Размер текста" aria-haspopup="dialog">Аа</button>
+    </div>
+    <div id="tasks"></div>
+    <div id="summary" hidden></div>
+    <div id="checklists" hidden></div>
+  </section>
+
+  <section id="view" hidden></section>
+</main>
+
+<dialog class="display-settings" id="display-settings" aria-labelledby="text-size-title">
+  <h2 id="text-size-title">Размер текста</h2>
+  <div class="text-sizes" role="radiogroup" aria-labelledby="text-size-title">
+    <label><input type="radio" name="text-size" value="100" checked>Обычный (100%)</label>
+    <label><input type="radio" name="text-size" value="125">Крупнее (125%)</label>
+    <label><input type="radio" name="text-size" value="150">Крупный (150%)</label>
+    <label><input type="radio" name="text-size" value="200">Очень крупный (200%)</label>
+  </div>
+  <form method="dialog"><button class="btn main">Готово</button></form>
+</dialog>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+tg && tg.ready();
+tg && tg.expand();
+function syncColorScheme() {
+  if (tg?.colorScheme) document.documentElement.style.colorScheme = tg.colorScheme;
+}
+syncColorScheme();
+tg?.onEvent?.("themeChanged", syncColorScheme);
+const initData = tg ? tg.initData : "";
+let TZ = "Asia/Tbilisi";
+let ME = null;
+let USERS = [];
+let tab = "tasks";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+const textSizeKey = "sash-tasks:text-size";
+const displaySettings = $("#display-settings");
+const textSizes = [...displaySettings.querySelectorAll('input[name="text-size"]')];
+
+function applyTextSize(value) {
+  const choice = textSizes.find((input) => input.value === value) || textSizes[0];
+  choice.checked = true;
+  document.documentElement.style.setProperty("--app-text-size", choice.value + "%");
+}
+
+try {
+  applyTextSize(localStorage.getItem(textSizeKey));
+} catch {
+  // Если хранилище недоступно, выбор работает до закрытия страницы.
+}
+displaySettings.addEventListener("change", (event) => {
+  if (!textSizes.includes(event.target)) return;
+  const value = event.target.value;
+  applyTextSize(value);
+  try { localStorage.setItem(textSizeKey, value); } catch { }
+});
+$("#text-size").onclick = () => {
+  displaySettings.showModal();
+  tg && tg.BackButton.show();
+};
+displaySettings.addEventListener("close", () => { tg && tg.BackButton.hide(); });
+
+async function api(path, opts = {}) {
+  const headers = {Authorization: "tma " + initData, ...(opts.headers || {})};
+  let body = opts.body;
+  if (opts.json !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(opts.json);
+  }
+  const r = await fetch(path, {method: opts.method || (body ? "POST" : "GET"), headers, body});
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { msg = (await r.json()).detail || msg; } catch (e) {}
+    throw new Error(msg);
+  }
+  return r;
+}
+const json = async (path, opts) => (await api(path, opts)).json();
+
+// --- время: всё по поясу из настроек бота, не по телефону ---
+function parts(date) {
+  const p = {};
+  new Intl.DateTimeFormat("en-GB", {timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(date).forEach((x) => (p[x.type] = x.value));
+  return p;
+}
+const localInput = (date) => { const p = parts(date); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+const dayShift = (n, hhmm) => { const p = parts(new Date(Date.now() + n * 864e5)); return `${p.year}-${p.month}-${p.day}T${hhmm}`; };
+function fmt(iso) {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat("ru-RU", {timeZone: TZ, day: "2-digit", month: "2-digit",
+    hour: "2-digit", minute: "2-digit"}).format(new Date(iso));
+}
+const tzHint = () => (Intl.DateTimeFormat().resolvedOptions().timeZone === TZ ? "" :
+  `<div class="muted">Время — по ${esc(TZ.split("/").pop())}, а не по вашему телефону.</div>`);
+
+function showError(e) {
+  $("#error").textContent = e.message || String(e);
+  $("#error").hidden = false;
+  tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("error");
+}
+const clearError = () => ($("#error").hidden = true);
+
+function confirmBox(text) {
+  return new Promise((ok) => (tg && tg.showConfirm ? tg.showConfirm(text, ok) : ok(window.confirm(text))));
+}
+
+// --- список и сводка ---
+function restoreTaskFilters() {
+  const key = `sash-tasks:filters:${ME.id}`;
+  const filters = [
+    {name: "executor", field: $("#f-executor"), fallback: ME.role === "executor" ? String(ME.id) : "0"},
+    {name: "status", field: $("#f-status"), fallback: "open"},
+  ];
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(key)); } catch { }
+  function remember() {
+    const values = Object.fromEntries(filters.map(({name, field}) => [name, field.value]));
+    try { localStorage.setItem(key, JSON.stringify(values)); } catch { }
+  }
+  for (const {name, field, fallback} of filters) {
+    const value = saved?.[name];
+    field.value = [...field.options].some((option) => option.value === value) ? value : fallback;
+    field.addEventListener("change", remember);
+  }
+}
+
+function query() {
+  const p = new URLSearchParams({since: $("#f-since").value, until: $("#f-until").value});
+  if (tab === "tasks") {
+    p.set("executor", $("#f-executor").value);
+    p.set("status", $("#f-status").value);
+    p.set("q", $("#f-q").value);
+  }
+  return p.toString();
+}
+
+const PAGE = 200;  // столько отдаёт сервер за раз
+
+const taskRow = (t) => `
+    <div class="row" data-id="${t.id}">
+      <div class="meta">
+        <span>#${t.id}</span><span>${esc(t.status_name)}</span>
+        <span class="${t.overdue ? "over" : ""}">до ${fmt(t.due_at)}</span>
+        <span>${esc(t.executor)}${(t.team || []).length ? " +" + t.team.length : ""}</span>${t.public ? "" : "<span>🔒</span>"}
+      </div>
+      <div class="text">${esc(t.text)}</div>
+    </div>`;
+
+// Номер запроса списка/сводки: отрисовываем только ответ на последний — иначе при
+// быстрой смене фильтра поздний ответ старого запроса затирал новый (09.10.2026).
+let LIST_SEQ = 0;
+
+async function loadTasks(offset = 0) {
+  const seq = offset ? LIST_SEQ : ++LIST_SEQ;  // «Показать ещё» — продолжение того же списка
+  let rows;
+  try {
+    rows = await json(`api/tasks?${query()}&offset=${offset}`);
+  } catch (e) {
+    if (seq !== LIST_SEQ) return;  // ошибка устаревшего запроса — не показываем
+    throw e;
+  }
+  if (seq !== LIST_SEQ) return;  // фильтр уже сменили — ответ устарел
+  clearError();  // актуальная загрузка удалась — прежняя ошибка больше не верна
+  const more = rows.length === PAGE ? `<button class="btn more" data-offset="${offset + PAGE}">Показать ещё</button>` : "";
+  if (!offset) {
+    $("#tasks").innerHTML = rows.length ? rows.map(taskRow).join("") + more : '<div class="empty">Ничего нет</div>';
+  } else {
+    $("#tasks .more").remove();
+    $("#tasks").insertAdjacentHTML("beforeend", rows.map(taskRow).join("") + more);
+  }
+}
+
+async function loadSummary() {
+  const seq = ++LIST_SEQ;
+  let rows;
+  try {
+    rows = await json("api/summary?" + query());
+  } catch (e) {
+    if (seq !== LIST_SEQ) return;
+    throw e;
+  }
+  if (seq !== LIST_SEQ) return;
+  clearError();
+  $("#summary").innerHTML = rows.length ? `
+    <div class="scroll"><table>
+      <tr><th>Кто</th><th>Всего</th><th title="Открыто">Откр.</th><th title="Просрочено">Проср.</th>
+          <th title="Выполнено">Вып.</th><th title="Не выполнено">Не вып.</th></tr>
+      ${rows.map((s) => `<tr><td>${esc(s.executor)}</td><td>${s.total}</td><td>${s.open}</td>
+        <td class="${s.overdue ? "over" : ""}">${s.overdue}</td><td>${s.done}</td><td>${s.failed}</td></tr>`).join("")}
+    </table></div>
+    <p class="muted">Откр. — открыто, проср. — просрочено (из открытых), вып. — выполнено.
+    Период — по дате закрытия для закрытых задач и по дате создания для остальных.</p>`
+    : '<div class="empty">Ничего нет</div>';
+}
+
+const reload = () => (tab === "tasks" ? loadTasks() : tab === "summary" ? loadSummary() : loadChecklists())
+  .catch(showError);
+
+function setTab(name) {
+  tab = name;
+  document.querySelectorAll("[data-tab]").forEach((button) => {
+    const active = button.dataset.tab === name;
+    button.classList.toggle("on", active);
+    button.setAttribute("aria-pressed", active);
+  });
+  // data-only — на каких вкладках виден элемент фильтра (через пробел).
+  document.querySelectorAll("[data-only]").forEach((el) => (el.hidden = !el.dataset.only.split(" ").includes(name)));
+  $("#tasks").hidden = name !== "tasks";
+  $("#summary").hidden = name !== "summary";
+  $("#checklists").hidden = name !== "checklists";
+  $("#new").title = name === "checklists" ? "Новый чек-лист" : "Новая задача";
+  $("#new").setAttribute("aria-label", $("#new").title);
+}
+
+function openView(html) {
+  clearError();
+  $("#view").innerHTML = (tg ? "" : '<button class="back">← Назад</button>') + html;
+  $("#list").hidden = true;
+  $("#view").hidden = false;
+  window.scrollTo(0, 0);
+  tg && tg.BackButton.show();
+}
+
+function closeView() {
+  discardReport();
+  $("#panel") && ($("#panel").innerHTML = "");  // закрытая форма отчёта не остаётся в DOM
+  clearError();
+  $("#view").hidden = true;
+  $("#list").hidden = false;
+  tg && tg.BackButton.hide();
+  reload();
+}
+
+// --- поля формы ---
+const userOptions = (selected, onlyAssignable = true) => USERS.filter((u) => !onlyAssignable || u.assignable)
+  .sort((a, b) => (b.id === ME.id) - (a.id === ME.id))
+  .map((u) => `<option value="${u.id}" ${u.id === selected ? "selected" : ""}>${u.id === ME.id ? "Себе" : esc(u.name)}</option>`).join("");
+
+// Соисполнитель: «— нет —» и те, кого можно позвать; exclude — уже занятые места (автор, ответственный).
+// current — нынешняя команда: её участники остаются в списке, даже если заново назначить их
+// этому человеку нельзя (постановщика в команду исполнителя позвал директор). Иначе форма
+// без правок молча удаляла бы их.
+const coOptions = (exclude = [], selected = null, current = []) => {
+  const keep = new Set(current.map((m) => m.id));
+  const people = USERS.filter((u) => (u.assignable || keep.has(u.id)) && !exclude.includes(u.id));
+  // Участник, которого нет в справочнике активных (отключён), всё равно показываем — по названию из задачи.
+  const missing = current.filter((m) => !USERS.some((u) => u.id === m.id));
+  return '<option value="">— нет —</option>' + [...people, ...missing]
+    .map((u) => `<option value="${u.id}" ${u.id === selected ? "selected" : ""}>${esc(u.name)}</option>`).join("");
+};
+
+// Второй выбор появляется, когда выбран первый. Очистили первый — второй переезжает
+// на его место: убрать одного из двух не значит убрать обоих.
+// В форме новой задачи есть поле «Исполнитель» (form.executor): выбранный в нём человек
+// пропадает из списков соисполнителей, а если уже был выбран там — выбор снимается.
+function linkCoSelects(form) {
+  const sync = () => {
+    if (!form.co1.value && form.co2.value) {
+      form.co1.value = form.co2.value;
+      form.co2.value = "";
+    }
+    form.co2.hidden = !form.co1.value;
+  };
+  const refill = () => {
+    const exclude = [ME.id, +form.executor.value];
+    const kept = [form.co1.value, form.co2.value].filter((v) => v && !exclude.includes(+v)).map(Number);
+    form.co1.innerHTML = coOptions(exclude, kept[0] || null);
+    form.co2.innerHTML = coOptions(exclude, kept[1] || null);
+    sync();
+  };
+  form.co1.onchange = sync;
+  if (form.executor) {
+    form.executor.onchange = refill;
+    refill();
+  } else sync();
+}
+const coIds = (form) => [form.co1.value, form.co2.value].filter(Boolean).map(Number);
+
+const dueField = (value = localInput(new Date(Date.now() + 60 * 60 * 1000))) => `
+  <div class="field"><label>Срок</label>
+    <input type="datetime-local" name="due" aria-label="Срок" value="${value}">
+    <div class="chips">
+      <button type="button" data-due="${dayShift(0, "18:00")}">Сегодня 18:00</button>
+      <button type="button" data-due="${dayShift(1, "10:00")}">Завтра 10:00</button>
+      <button type="button" data-due="${dayShift(1, "18:00")}">Завтра 18:00</button>
+      <button type="button" data-due="${dayShift(7, "10:00")}">Через неделю</button>
+    </div>${tzHint()}
+  </div>`;
+
+// Заготовка из лички бота (?inbox=): pre = {id, text, note, list} или {gone: true}.
+const preNote = (pre) => pre && pre.gone ? '<p class="muted">Этот текст уже использован или устарел.</p>'
+  : pre && pre.note ? `<p class="muted">${esc(pre.note)}</p>` : "";
+
+const leadLabels = {0: "В день срока", 1: "За день", 7: "За неделю"};
+const localLabel = (v) => v && v.slice(8,10) + "." + v.slice(5,7) + "." + v.slice(0,4) + " " + v.slice(11,16);
+
+// Считаем календарные даты в UTC как на календаре, независимо от пояса телефона.
+function repeatLabel(freq, due, anchor) {
+  if (freq === "monthly") return "Каждый месяц " + (anchor || Number(due.slice(8,10))) + "-го числа";
+  if (freq === "weekly") {
+    const days = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
+    return "Каждую неделю · " + days[new Date(due + "Z").getUTCDay()];
+  }
+  return "Каждый день";
+}
+
+function repeatFields(editing = false) {
+  return `<div class="field"><label>Повторять<select name="frequency">
+    ${editing ? "" : '<option value="">Не повторять</option>'}
+    <option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option>
+    <option value="monthly">Каждый месяц</option></select></label></div>
+    <div class="field" data-lead hidden><label>Когда поставить задачу<select name="lead">
+    <option value="0">В день срока</option><option value="1" selected>За день</option>
+    <option value="7">За неделю</option></select></label>
+    <p class="muted" data-preview aria-live="polite"></p></div>`;
+}
+
+function bindRepeat(form, schedule = null) {
+  if (schedule) {
+    form.frequency.value = schedule.frequency;
+    form.lead.value = schedule.lead_days;
+  }
+  function preview() {
+    const due = form.due.value, freq = form.frequency.value;
+    const show = !!(due && freq);
+    form.querySelector("[data-lead]").hidden = !show;
+    if (!due) return;
+    const date = new Date(due + "Z");
+    const anchor = schedule && schedule.frequency === freq && schedule.next_local.slice(0,10) === due.slice(0,10)
+      ? schedule.anchor_day : date.getUTCDate();
+    for (const opt of form.frequency.options) {
+      if (opt.value) opt.textContent = repeatLabel(opt.value, due, opt.value === freq ? anchor : null);
+    }
+    if (!show) return;
+    const issue = new Date(date);
+    issue.setUTCDate(issue.getUTCDate() - Number(form.lead.value));
+    if (form.lead.value === "0") issue.setUTCHours(0, 0);
+    if (freq === "monthly") {
+      date.setUTCDate(1);
+      date.setUTCMonth(date.getUTCMonth() + 1);
+      const end = new Date(date);
+      end.setUTCMonth(end.getUTCMonth() + 1, 0);
+      date.setUTCDate(Math.min(anchor, end.getUTCDate()));
+    } else date.setUTCDate(date.getUTCDate() + (freq === "weekly" ? 7 : 1));
+    const localNow = localInput(new Date());
+    const issueAt = issue.toISOString().slice(0,16);
+    form.querySelector("[data-preview]").textContent =
+      "Постановка: " + (issueAt <= localNow ? "в ближайшую минуту" : localLabel(issueAt)) +
+      ". Следующий срок: " + localLabel(date.toISOString()) + ".";
+  }
+  form.addEventListener("input", preview);
+  preview();
+}
+
+async function showSchedules() {
+  const rows = await json("api/schedules");
+  openView('<h2>Расписания задач</h2>' + (rows.length ? '<div class="schedule-list">' + rows.map(s =>
+    `<button class="btn schedule-item" data-schedule="${s.id}">
+      <strong>${esc(s.text)}</strong>
+      <span>${repeatLabel(s.frequency, s.next_local, s.anchor_day)}</span>
+      <span>Ближайший срок: ${localLabel(s.next_local)}</span>
+    </button>`).join("") + '</div>'
+    : '<div class="empty">Нет расписаний</div>'));
+  for (const button of $("#view").querySelectorAll("[data-schedule]"))
+    button.onclick = () => showSchedule(rows.find(s => s.id === +button.dataset.schedule));
+}
+
+function showSchedule(s) {
+  openView(`<h2>Расписание задачи</h2><div class="body">${esc(s.text)}</div>
+    <div class="schedule-info">
+      <p>Ответственный: <strong>${esc(s.executor)}</strong></p>
+      ${s.next_local ? `<p>${repeatLabel(s.frequency, s.next_local, s.anchor_day)} · ${leadLabels[s.lead_days]}</p>
+        <p>Ближайший срок: <strong>${localLabel(s.next_local)}</strong></p>`
+        : "<p>Повтор остановлен</p>"}
+    </div>
+    ${s.next_local ? `
+      ${s.issue_error ? `<p class="error">${esc(s.issue_error)}</p>` : ""}
+      <div class="actions schedule-actions">
+        <button class="btn main" id="repeat-edit">Изменить повтор</button>
+        <button class="btn danger" id="repeat-stop">Остановить повтор</button>
+      </div>
+      <div id="repeat-panel"></div>` : ""}`);
+  if (!s.next_local) return;
+  async function save(button, patch) {
+    button.disabled = true;
+    try {
+      showSchedule(await json("api/schedules/" + s.id, {json: {...patch, revision: s.revision}}));
+    } catch (e) { button.disabled = false; showError(e); }
+  }
+  $("#repeat-stop").onclick = async (e) => {
+    const button = e.currentTarget;
+    if (await confirmBox("Остановить будущие повторения? Уже поставленные задачи сохранятся."))
+      await save(button, {stop: true});
+  };
+  $("#repeat-edit").onclick = () => {
+    $("#repeat-panel").innerHTML = `<form class="panel" id="repeat-form"><h2>Следующее повторение</h2>
+      ${dueField(s.next_local)}${repeatFields(true)}<button class="btn main">Сохранить</button></form>`;
+    const form = $("#repeat-form");
+    bindRepeat(form, s);
+    form.scrollIntoView({block: "start"});
+    form.onsubmit = e => {
+      e.preventDefault();
+      save(form.querySelector(".main"), {due_at: form.due.value, frequency: form.frequency.value, lead_days: +form.lead.value});
+    };
+  };
+}
+
+$("#schedules").onclick = () => showSchedules().catch(showError);
+
+// --- новая задача ---
+async function openNew(pre = null) {
+  openView(`
+    <h2>Новая задача</h2>${preNote(pre)}
+    <form id="new-form">
+      <div class="field"><label>Что сделать</label><textarea name="text" required></textarea></div>
+      <div class="field"><label>Исполнитель</label>
+        <select name="executor">${userOptions(ME.id)}</select></div>
+      <div class="field co"><label>Соисполнители — до двух, необязательно</label>
+        <select name="co1">${coOptions([ME.id])}</select>
+        <select name="co2" hidden>${coOptions([ME.id])}</select></div>
+      ${dueField()}
+      ${repeatFields()}
+      <label class="check field"><input type="checkbox" name="public">
+        <span>Публичная — видна всем и появится карточкой в группе</span></label>
+      <button class="btn main" type="submit">Поставить</button>
+    </form>`);
+  if (pre && pre.text) $("#new-form").text.value = pre.text;
+  linkCoSelects($("#new-form"));
+  bindRepeat($("#new-form"));
+  $("#new-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    f.querySelector("[type=submit]").disabled = true;
+    try {
+      const t = await json("api/tasks", {json: {
+        text: f.text.value, executor_id: +f.executor.value, co_ids: coIds(f), due_at: f.due.value,
+        repeat: f.frequency.value ? {frequency: f.frequency.value, lead_days: +f.lead.value} : null,
+        public: f.public.checked, inbox_id: pre && pre.id || null,
+      }});
+      tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+      if (t.schedule && !t.id) showSchedule(t.schedule);
+      else renderTask(t);
+    } catch (e) {
+      showError(e);
+      f.querySelector("[type=submit]").disabled = false;
+    }
+  };
+}
+
+// --- карточка задачи ---
+const LABELS = {
+  accept: "✅ Принять", done: "🏁 Выполнена", fail: "✖️ Не выполнена", reject: "↩️ Отказаться",
+  request_due: "⏰ Попросить перенос", reschedule: "⏰ Перенести срок", reassign: "👤 Сменить исполнителя",
+  edit: "✏️ Изменить текст", return: "🔁 Вернуть на доработку", cancel: "🚫 Отменить", comment: "💬 Комментарий",
+  visibility: "",  // подпись зависит от текущей видимости — см. renderTask
+  team: "👥 Состав команды", co_accept: "✅ Принять участие", co_reject: "↩️ Отказаться от участия",
+  co_done: "🧩 Моя часть готова", co_undo: "↩️ Снять отметку «готово»",
+};
+// Что спросить перед действием: текст, срок, человека или состав команды.
+const ASK = {
+  fail: ["text", "Почему не выполнена"], reject: ["text", "Причина отказа"], return: ["text", "Что доработать"],
+  edit: ["text", "Новый текст задачи"], comment: ["text", "Комментарий"],
+  request_due: ["due", "На какой срок перенести"], reschedule: ["due", "Новый срок"],
+  reassign: ["user", "Новый исполнитель"],
+  co_reject: ["text", "Причина отказа от участия"], co_done: ["note", "Что сделано (можно не писать)"],
+  team: ["team", "Соисполнители — до двух"],
+};
+const MEMBER_ICON = {new: "⏳", accepted: "🔧", done: "✅"};
+
+// Одна строка ленты: комментарий — сообщением, событие — короткой серой строкой.
+// Прежний текст и длинные пояснения раскрываются нажатием.
+function feedItem(e) {
+  const when = fmt(e.at);
+  if (e.kind === "comment") {
+    return `<li class="msg"><div class="msg-head"><b>${esc(e.who)}</b> · ${when}</div>
+      <div class="msg-body">${esc(e.note)}</div></li>`;
+  }
+  let tail = "";
+  if (e.note) {
+    const flat = e.note.replace(/\s+/g, " ");
+    if (e.kind === "edited") tail = ` — <details><summary>прежний текст</summary>${esc(e.note)}</details>`;
+    else if (e.note.length > 80 || e.note.includes("\n"))
+      tail = ` — <details><summary>${esc(flat.slice(0, 70))}…</summary>${esc(e.note)}</details>`;
+    else tail = " — " + esc(e.note);
+  }
+  return `<li class="ev">${when} · ${esc(e.who)}: ${esc(e.what)}${tail}</li>`;
+}
+
+let CURRENT = null;
+
+async function openTask(id) {
+  renderTask(await json("api/tasks/" + id));
+}
+
+function renderTask(t) {
+  invalidateReport();  // форма отчёта, если была, больше не на экране
+  CURRENT = t;
+  const photos = t.files.filter((f) => f.kind === "photo");
+  const others = t.files.filter((f) => f.kind !== "photo");
+  const label = t.status === "done" ? "Отчёт" : "Причина";
+  const btnLabel = (a) => a === "visibility" ? (t.public ? "🔒 Сделать личной" : "👥 Сделать публичной") : LABELS[a];
+  const team = t.team || [];
+  const buttons = t.can.filter((a) => !["answer_due", "comment"].includes(a)).map((a) =>
+    `<button class="btn ${["accept", "done", "co_accept", "co_done"].includes(a) ? "main" : ""} ${a === "cancel" ? "danger" : ""}" data-act="${a}">${btnLabel(a)}</button>`);
+  if (t.can.includes("answer_due")) buttons.unshift(`
+    <div class="due-actions" role="group" aria-label="Ответ на запрос переноса">
+      <button class="btn main" data-act="answer_due" data-ok="1">👍 Согласовать перенос</button>
+      <button class="btn" data-act="answer_due" data-ok="">👎 Не согласовать</button>
+    </div>`);
+  openView(`
+    <h2>#${t.id} · ${esc(t.status_name)} ${t.public ? "" : "🔒"}</h2>
+    <div class="body">${esc(t.text)}</div>
+    <dl class="task-meta">
+      <dt>Исполнитель</dt><dd>${esc(t.executor)}${team.length ? " — отвечает за результат" : ""}</dd>
+      ${team.length ? `<dt>Соисполнители</dt><dd><div class="team">${team.map((m) =>
+        `<div class="member ${m.state}"><span aria-hidden="true">${MEMBER_ICON[m.state]}</span><span>${esc(m.name)}</span>
+         <span class="st">${esc(m.state_name)}</span></div>`).join("")}</div></dd>` : ""}
+      <dt>Постановщик</dt><dd>${esc(t.author)}</dd>
+      <dt>Срок</dt><dd class="${t.overdue ? "over" : ""}">${fmt(t.due_at)}${t.overdue ? " — просрочена" : ""}</dd>
+      ${t.requested_due_at ? `<dt>Просит до</dt><dd>${fmt(t.requested_due_at)}</dd>` : ""}
+      ${t.repeat ? `<dt>Повтор</dt><dd>${t.repeat.next_local ? repeatLabel(t.repeat.frequency, t.repeat.next_local, t.repeat.anchor_day) : "Остановлен"}${t.schedule && t.repeat.next_local ?
+        '<button class="btn" id="task-schedule">Изменить повтор</button>' : ""}</dd>` : ""}
+      <dt>Создана</dt><dd>${fmt(t.created_at)}</dd>
+      ${t.closed_at ? `<dt>Закрыта</dt><dd>${fmt(t.closed_at)}</dd>` : ""}
+      ${t.resolution ? `<dt>${label}</dt><dd>${esc(t.resolution)}</dd>` : ""}
+    </dl>
+    <div class="photos" id="photos"></div>
+    ${others.length ? `<ul class="files">${others.map((f) => `<li>${esc(f.name || f.kind)}
+      <button class="btn" data-send="${f.id}">📎 Прислать в чат</button></li>`).join("")}</ul>
+      <p class="muted">Документы и видео Telegram открывает в чате с ботом — кнопка пришлёт файл туда.</p>` : ""}
+    ${buttons.length ? `<div class="actions task-actions">${buttons.join("")}</div>` : ""}
+    <div id="panel"></div>
+    <h2>Обсуждение и история</h2>
+    <ul class="feed">${t.events.map(feedItem).join("")}</ul>
+    ${t.can.includes("comment") ? `<form class="cmt" id="comment-form">
+      <textarea name="text" rows="2" placeholder="${team.length ? "Написать команде…" : "Написать комментарий…"}"></textarea>
+      <button class="btn main" type="submit">Отправить</button></form>` : ""}`);
+  if ($("#task-schedule")) $("#task-schedule").onclick = () => showSchedule(t.schedule);
+  const cf = $("#comment-form");
+  if (cf) cf.onsubmit = (ev) => {
+    ev.preventDefault();
+    if (cf.text.value.trim()) act("comment", {text: cf.text.value}, cf.querySelector("[type=submit]"));
+  };
+  loadPhotos(photos);
+}
+
+async function loadPhotos(photos) {
+  const taskId = CURRENT && CURRENT.id;
+  for (const f of photos) {
+    let node;
+    try {
+      const blob = await (await api("api/files/" + f.id)).blob();
+      node = document.createElement("img");
+      node.src = URL.createObjectURL(blob);
+    } catch (e) {
+      // Раньше ошибка проглатывалась: фото просто не было (09.10.2026).
+      node = document.createElement("p");
+      node.className = "muted";
+      node.textContent = `Фото не загрузилось: ${e.message || e}`;
+    }
+    if (!CURRENT || CURRENT.id !== taskId || !$("#photos")) return;  // карточку уже сменили
+    $("#photos").appendChild(node);
+  }
+}
+
+let BUSY = false;
+
+function alertBox(text) {
+  // Ошибка — окном Telegram: сообщение вверху страницы при открытой форме не видно.
+  return new Promise((ok) => (tg && tg.showAlert ? tg.showAlert(text, ok) : (window.alert(text), ok())));
+}
+
+async function act(action, payload = {}, button = null) {
+  if (BUSY) return;  // двойной тап по кнопке — второй запрос не нужен
+  BUSY = true;
+  const label = button && button.textContent;
+  if (button) button.textContent = "Сохраняю…";
+  document.querySelectorAll("#view button").forEach((b) => (b.disabled = true));
+  clearError();
+  try {
+    const leftover = action === "done" ? [] : PARTS;  // отчёт не отправлен — файлы формы не нужны
+    const t = await json(`api/tasks/${CURRENT.id}/${action}`, {json: payload});
+    tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+    if (leftover.length && PARTS_TASK) api(`api/tasks/${PARTS_TASK}/discard`, {json: {parts: leftover}}).catch(() => {});
+    PARTS = [];
+    PARTS_TASK = null;
+    if (t.left) {  // вышел из личной задачи — открывать больше нечего
+      await alertBox("Вы вышли из задачи.");
+      closeView();
+      return;
+    }
+    renderTask(t);
+    $("#view").insertAdjacentHTML("afterbegin", '<div class="saved">✓ Сохранено</div>');
+    setTimeout(() => { const s = $(".saved"); s && s.remove(); }, 2500);
+    if (action === "comment") $("#comment-form") && $("#comment-form").scrollIntoView({block: "center"});
+  } catch (e) {
+    if (button) button.textContent = label;
+    document.querySelectorAll("#view button").forEach((b) => (b.disabled = false));
+    tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("error");
+    await alertBox(e.message || String(e));
+  } finally {
+    BUSY = false;
+  }
+}
+
+async function discardReport() {
+  // Отменили отчёт — загруженные файлы в него не пойдут, части на сервере не нужны.
+  const taskId = PARTS_TASK;
+  const parts = PARTS;
+  invalidateReport();
+  PARTS = [];
+  PARTS_TASK = null;
+  if (parts.length && taskId) {
+    await api(`api/tasks/${taskId}/discard`, {json: {parts}}).catch(() => {});
+  }
+}
+
+function askPanel(action) {
+  invalidateReport();  // панель заменяет форму отчёта
+  const [kind, title] = ASK[action];
+  let field = "";
+  const taken = [CURRENT.author_id, CURRENT.executor_id];
+  const team = CURRENT.team || [];
+  if (kind === "text") field = `<textarea name="value" required>${action === "edit" ? esc(CURRENT.text) : ""}</textarea>`;
+  if (kind === "note") field = '<textarea name="value"></textarea>';
+  if (kind === "due") field = dueField();
+  if (kind === "user") {
+    field = `<select name="value">${userOptions(CURRENT.executor_id)}</select>`;
+    // Прежний ответственный может остаться в команде (автор в соисполнители не идёт).
+    if (CURRENT.executor_id !== CURRENT.author_id) field += `<label class="check field" style="margin-top:8px">
+      <input type="checkbox" name="keep"><span>Прежний ответственный остаётся соисполнителем</span></label>`;
+  }
+  if (kind === "team") field = `<div class="co">
+    <select name="co1">${coOptions(taken, team[0] && team[0].id, team)}</select>
+    <select name="co2">${coOptions(taken, team[1] && team[1].id, team)}</select></div>
+    <p class="muted">Каждый позванный подтверждает участие сам и видит всю переписку по задаче.</p>`;
+  $("#panel").innerHTML = `
+    <form class="panel" id="ask">
+      <h2>${esc(title)}</h2>${field}
+      <div class="actions"><button class="btn main" type="submit">${["edit", "reschedule", "reassign", "team"].includes(action) ? "Сохранить" : LABELS[action].replace(/^\S+ /, "")}</button>
+      <button class="btn" type="button" data-close>Отмена</button></div>
+    </form>`;
+  if (kind === "team") linkCoSelects($("#ask"));
+  $("#ask").onsubmit = (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    const btn = f.querySelector("[type=submit]");
+    if (kind === "text" || kind === "note") act(action, {text: f.value.value}, btn);
+    if (kind === "due") act(action, {due_at: f.due.value}, btn);
+    if (kind === "user") act(action, {executor_id: +f.value.value, keep: !!(f.keep && f.keep.checked)}, btn);
+    if (kind === "team") act(action, {ids: coIds(f)}, btn);
+  };
+  $("#panel").scrollIntoView({behavior: "smooth"});
+}
+
+// --- отчёт ---
+let PARTS = [];
+let PARTS_TASK = null;  // к какой задаче относятся PARTS — для /discard после смены формы
+// Форма отчёта: поколение и задача. Ответ сервера (список частей, загрузка файла)
+// применяется, только если открыта та же форма той же задачи: иначе поздний ответ
+// дублировал файлы или попадал в другую задачу (09.10.2026).
+let REPORT = {gen: 0, taskId: null};
+
+function invalidateReport() {
+  REPORT = {gen: REPORT.gen + 1, taskId: null};
+}
+
+const reportAlive = (gen, taskId) =>
+  REPORT.gen === gen && REPORT.taskId === taskId && !!$("#report");
+
+function addPart(id, label) {
+  if (PARTS.includes(id)) return;
+  PARTS.push(id);
+  const li = document.createElement("li");
+  li.textContent = label;
+  $("#files").appendChild(li);
+}
+
+async function shrink(file) {
+  // Фото с телефона — несколько мегабайт; для отчёта хватит 1600 px.
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) return file;
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k);
+  c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+  return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", {type: "image/jpeg"}) : file;
+}
+
+function openReport() {
+  invalidateReport();
+  const gen = REPORT.gen;
+  const taskId = CURRENT.id;
+  REPORT.taskId = taskId;
+  PARTS = [];  // ниже восстанавливаем с сервера: повторное открытие формы не теряет загруженное
+  PARTS_TASK = taskId;
+  $("#panel").innerHTML = `
+    <form class="panel" id="report">
+      <h2>Отчёт</h2>
+      <div class="field"><textarea name="text" placeholder="Что сделано"></textarea></div>
+      <div class="field"><label>Фото и файлы</label>
+        <input type="file" name="files" multiple accept="image/*,video/*,application/pdf,*/*"></div>
+      <ul class="files" id="files"></ul>
+      <p class="muted">Нужен текст или хотя бы один файл.</p>
+      <div class="actions"><button class="btn main" type="submit">Закрыть задачу</button>
+      <button class="btn" type="button" data-close>Отмена</button></div>
+    </form>`;
+  const form = $("#report");
+  const submit = form.querySelector("[type=submit]");
+  submit.disabled = true;
+  json(`api/tasks/${taskId}/parts`).then((saved) => {
+    if (!reportAlive(gen, taskId)) return;  // форму закрыли или открыли заново — ответ устарел
+    for (const p of saved) addPart(p.part_id, (p.name || p.kind) + " — загружено ранее");
+  }).catch((e) => reportAlive(gen, taskId) && showError(e))
+    .finally(() => reportAlive(gen, taskId) && (submit.disabled = false));
+  form.files.onchange = async () => {
+    const submit = form.querySelector("[type=submit]");
+    submit.disabled = true;
+    for (const original of form.files.files) {
+      const li = document.createElement("li");
+      li.textContent = original.name + " — загружаю…";
+      $("#files").appendChild(li);
+      try {
+        const file = await shrink(original);
+        const r = await json(`api/tasks/${taskId}/files`, {body: file,
+          headers: {"Content-Type": file.type || "application/octet-stream", "X-File-Name": encodeURIComponent(file.name)}});
+        if (!reportAlive(gen, taskId)) {
+          // Форму уже закрыли — файл в отчёт не попадёт, убираем его с сервера.
+          api(`api/tasks/${taskId}/discard`, {json: {parts: [r.part_id]}}).catch(() => {});
+          return;
+        }
+        li.remove();
+        addPart(r.part_id, original.name + " — готово");
+      } catch (e) {
+        if (!reportAlive(gen, taskId)) return;
+        li.textContent = original.name + " — ошибка: " + e.message;
+      }
+    }
+    if (!reportAlive(gen, taskId)) return;
+    form.files.value = "";
+    submit.disabled = false;
+  };
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    // Закрыть можно и без отметок команды, но ответственный должен знать, что они не готовы.
+    const waiting = (CURRENT.team || []).filter((m) => m.state !== "done");
+    if (waiting.length && !(await confirmBox(
+      `Свою часть не отметили: ${waiting.map((m) => m.name).join(", ")}. Закрыть задачу всё равно?`))) return;
+    act("done", {text: form.text.value, parts: PARTS}, form.querySelector("[type=submit]"));
+  };
+  $("#panel").scrollIntoView({behavior: "smooth"});
+}
+
+// --- события ---
+document.addEventListener("click", async (ev) => {
+  const clRow = ev.target.closest("[data-cl]");
+  if (clRow) return openChecklist(clRow.dataset.cl).catch(showError);
+  const row = ev.target.closest(".row[data-id]");
+  if (row) return openTask(row.dataset.id).catch(showError);
+  if (ev.target.closest(".back")) return closeView();
+  if (ev.target.closest("#new")) return (tab === "checklists" ? openNewChecklist() : openNew()).catch(showError);
+  if (await checklistClick(ev)) return;
+  if (ev.target.closest("[data-close]")) {
+    await discardReport();
+    return ($("#panel").innerHTML = "");
+  }
+  const more = ev.target.closest("[data-offset]");
+  if (more) {
+    if (more.disabled) return;  // двойной тап — страница не добавится дважды
+    more.disabled = true;
+    more.textContent = "Загружаю…";
+    return loadTasks(+more.dataset.offset).catch((e) => {
+      more.disabled = false;
+      more.textContent = "Показать ещё";
+      showError(e);
+    });
+  }
+  const send = ev.target.closest("[data-send]");
+  if (send) {
+    if (send.disabled) return;
+    send.disabled = true;
+    try {
+      await api(`api/files/${send.dataset.send}/send`, {json: {}});
+      send.textContent = "✓ Отправлено в чат";
+    } catch (e) {
+      send.disabled = false;
+      await alertBox(e.message || String(e));
+    }
+    return;
+  }
+  const chip = ev.target.closest("[data-due]");
+  if (chip) {
+    const due = chip.closest("form").due;
+    due.value = chip.dataset.due;
+    due.dispatchEvent(new Event("input", {bubbles: true}));
+    return;
+  }
+  const b = ev.target.closest("[data-act]");
+  if (b) {
+    const a = b.dataset.act;
+    if (a === "accept" || a === "co_accept" || a === "co_undo") return act(a);
+    if (a === "answer_due") return act("answer_due", {ok: !!b.dataset.ok});
+    if (a === "cancel") return (await confirmBox(`Отменить задачу #${CURRENT.id}?`)) && act("cancel");
+    if (a === "done") return openReport();
+    if (a === "visibility") {
+      const text = CURRENT.public
+        ? `Сделать задачу #${CURRENT.id} личной? Карточка исчезнет из группы, задачу будут видеть только автор, исполнитель и директор.`
+        : `Сделать задачу #${CURRENT.id} публичной? Её увидят все, карточка появится в группе.`;
+      return (await confirmBox(text)) && act("visibility", {public: !CURRENT.public}, b);
+    }
+    return askPanel(a);
+  }
+  const t = ev.target.closest("[data-tab]");
+  if (t) {
+    setTab(t.dataset.tab);
+    reload();
+  }
+});
+tg && tg.BackButton.onClick(() => {
+  if (displaySettings.open) displaySettings.close();
+  else closeView();
+});
+
+let timer;
+document.querySelectorAll(".filters input, .filters select").forEach((el) =>
+  el.addEventListener(el.type === "search" ? "input" : "change", () => {
+    clearTimeout(timer);
+    timer = setTimeout(reload, 300);
+  }));
+
+// --- Чек-листы (11.10.2026): отдельная от задач сущность ---------------------
+let CL = null;       // открытый чек-лист
+let CL_SEQ = 0;      // номер запроса списка: отрисовываем только последний
+let SUGGEST = null;  // подсказки пунктов из прошлых чек-листов
+
+const clMark = (i) => (i.state === "done" ? "☑" : i.state === "skipped" ? "⊘" : "☐");
+
+async function loadChecklists() {
+  const seq = ++CL_SEQ;
+  let rows;
+  try {
+    rows = await json(`api/checklists?status=${$("#c-status").value}`);
+  } catch (e) {
+    if (seq !== CL_SEQ) return;
+    throw e;
+  }
+  if (seq !== CL_SEQ) return;
+  clearError();
+  $("#checklists").innerHTML = rows.length ? rows.map((c) => `
+    <div class="row" data-cl="${c.id}">
+      <div class="meta">
+        <span>${c.status === "done" ? "✅ выполнен" : `${c.marked} из ${c.total}`}</span>
+        ${c.assignee ? `<span>→ ${esc(c.assignee)}</span>` : ""}<span>от ${esc(c.author)}</span>
+        ${c.public ? "" : "<span>🔒</span>"}
+      </div>
+      <div class="text">${esc(c.title)}</div>
+    </div>`).join("") : '<div class="empty">Ничего нет</div>';
+}
+
+async function fillSuggest() {
+  if (!SUGGEST) SUGGEST = await json("api/checklists/suggest").catch(() => []);
+  const list = $("#cl-suggest");
+  if (list) list.innerHTML = SUGGEST.map((s) => `<option value="${esc(s)}">`).join("");
+}
+
+async function openChecklist(id) {
+  renderChecklist(await json(`api/checklists/${id}`));
+}
+
+function renderChecklist(c) {
+  invalidateReport();
+  CL = c;
+  const left = c.items.filter((i) => i.state === "todo").length;
+  // Неотмеченные сверху, дальше «не сделано», выполненные — вниз; внутри групп — исходный порядок.
+  const rank = {todo: 0, skipped: 1, done: 2};
+  const ordered = [...c.items].sort((a, b) => rank[a.state] - rank[b.state]);
+  const items = ordered.map((i) => `
+    <li class="cl-item ${i.state}">
+      <button class="cl-mark" data-cl-toggle="${i.id}" ${c.can.mark ? "" : "disabled"}
+        aria-label="${i.state === "todo" ? "Отметить" : "Снять отметку"}">${clMark(i)}</button>
+      <div class="cl-text" ${itemActions(c, i).length ? `data-cl-item="${i.id}" role="button"` : ""}>
+        <span>${esc(i.text)}</span>
+        ${i.state === "skipped" ? `<div class="cl-meta">не сделано: ${esc(i.note)}</div>` : ""}
+        ${i.by ? `<div class="cl-meta">${esc(i.by)}, ${fmt(i.at)}</div>` : ""}
+      </div>
+    </li>`).join("");
+  const menu = listActions(c).length ? '<button class="cl-menu" data-cl-menu aria-label="Действия с чек-листом">⋯</button>' : "";
+  openView(`
+    <div class="cl-head"><h2>${esc(c.title)} ${c.public ? "" : "🔒"}</h2>${menu}</div>
+    <p class="muted">от ${esc(c.author)}${c.assignee ? ` → ${esc(c.assignee)}` : ""} · ${fmt(c.created_at)}
+      ${c.status === "done" ? `<br>✅ выполнен — ${esc(c.closed_by)}, ${fmt(c.closed_at)}` : ""}</p>
+    <ul class="cl-list">${items}</ul>
+    ${c.can.edit ? `<form class="cl-add" id="cl-add">
+      <input name="item" list="cl-suggest" placeholder="Добавить пункт" autocomplete="off">
+      <button class="btn" type="submit" aria-label="Добавить">＋</button></form>` : ""}
+    <datalist id="cl-suggest"></datalist>
+    <div id="panel"></div>
+    ${c.can.mark ? `<div class="actions"><button class="btn main" data-cl-close ${left ? "disabled" : ""}>Готово</button></div>` : ""}
+    ${c.can.mark && left ? `<p class="muted">Осталось отметить: ${left}. Чего нет — нажмите на пункт → «Не сделано».</p>` : ""}`);
+  if (c.can.edit) {
+    fillSuggest();
+    $("#cl-add").onsubmit = (ev) => {
+      ev.preventDefault();
+      const text = ev.target.item.value.trim();
+      if (text) clAct("/items", {text}).then(() => { SUGGEST = null; });
+    };
+  }
+}
+
+// Вариант А (11.10.2026): в строке только ☐ и текст; действия — в нижней панели
+// по нажатию на текст пункта или на «⋯» у названия. Только доступные по правам.
+function itemActions(c, i) {
+  const out = [];
+  if (c.can.mark && i.state === "todo") out.push(["data-cl-skip", i.id, "⊘ Не сделано"]);
+  if (c.can.edit) out.push(["data-cl-edit", i.id, "✏️ Изменить"], ["data-cl-del", i.id, "🗑 Удалить", "danger"]);
+  return out;
+}
+
+function listActions(c) {
+  const out = [];
+  if (c.can.edit) {
+    out.push(["data-cl-rename", "", "✏️ Название"],
+             ["data-cl-vis", "", c.public ? "🔒 Сделать личным" : "👥 Сделать публичным"]);
+  }
+  if (c.can.manage) out.push(["data-cl-delete", "", "🗑 Удалить чек-лист", "danger"]);
+  return out;
+}
+
+function openSheet(title, actions) {
+  closeSheet();
+  $("#view").insertAdjacentHTML("beforeend", `
+    <div class="sheet-back" data-sheet-close>
+      <div class="sheet">
+        <div class="sheet-title">${esc(title)}</div>
+        ${actions.map(([attr, val, label, cls]) =>
+          `<button class="btn ${cls || ""}" ${attr}="${val}">${label}</button>`).join("")}
+        <button class="btn" data-sheet-close>Отмена</button>
+      </div>
+    </div>`);
+}
+
+function closeSheet() {
+  const s = $(".sheet-back");
+  if (s) s.remove();
+}
+
+async function clAct(path, body = {}, button = null) {
+  // Как act у задач: двойное нажатие не шлёт второй запрос, ошибка — окном.
+  if (BUSY || !CL) return null;
+  BUSY = true;
+  if (button) button.textContent = "…";
+  document.querySelectorAll("#view button").forEach((b) => (b.disabled = true));
+  try {
+    const r = await json(`api/checklists/${CL.id}${path}`, {json: body});
+    if (r && r.id) renderChecklist(r);
+    return r;
+  } catch (e) {
+    renderChecklist(CL);  // вернуть кнопки в прежнее состояние
+    tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("error");
+    await alertBox(e.message || String(e));
+    return null;
+  } finally {
+    BUSY = false;
+  }
+}
+
+function clAsk(title, value, onSubmit) {
+  $("#panel").innerHTML = `
+    <form class="panel" id="cl-ask">
+      <h2>${esc(title)}</h2>
+      <input name="value" value="${esc(value)}" required autocomplete="off">
+      <div class="actions"><button class="btn main" type="submit">Сохранить</button>
+      <button class="btn" type="button" data-close>Отмена</button></div>
+    </form>`;
+  const f = $("#cl-ask");
+  f.value.focus();
+  f.onsubmit = (ev) => {
+    ev.preventDefault();
+    onSubmit(f.value.value.trim(), f.querySelector("[type=submit]"));
+  };
+}
+
+async function checklistClick(ev) {
+  // Кнопки карточки чек-листа. true — нажатие обработано.
+  const on = (attr) => ev.target.closest(`[${attr}]`);
+  let b;
+  const back = ev.target.closest(".sheet-back");
+  if (back) {
+    const inSheet = ev.target.closest(".sheet");
+    const action = inSheet && ev.target.closest("button:not([data-sheet-close])");
+    if (!action) {
+      // Мимо панели или «Отмена» — закрыть; пустое место внутри панели — ничего.
+      if (!inSheet || ev.target.closest("[data-sheet-close]")) closeSheet();
+      return true;
+    }
+    closeSheet();  // выбрано действие: панель убираем и выполняем его ниже
+  }
+  if ((b = on("data-cl-item"))) {
+    const item = CL.items.find((i) => i.id === +b.dataset.clItem);
+    openSheet(item.text, itemActions(CL, item));
+    return true;
+  }
+  if (on("data-cl-menu")) {
+    openSheet(CL.title, listActions(CL));
+    return true;
+  }
+  if ((b = on("data-cl-toggle"))) {
+    const item = CL.items.find((i) => i.id === +b.dataset.clToggle);
+    await clAct(`/items/${item.id}`, {state: item.state === "todo" ? "done" : "todo"});
+    return true;
+  }
+  if ((b = on("data-cl-skip"))) {
+    const id = +b.dataset.clSkip;
+    clAsk("Почему не сделано?", "", (note, btn) => clAct(`/items/${id}`, {state: "skipped", note}, btn));
+    return true;
+  }
+  if ((b = on("data-cl-edit"))) {
+    const item = CL.items.find((i) => i.id === +b.dataset.clEdit);
+    clAsk("Пункт", item.text, (text, btn) => clAct(`/items/${item.id}/edit`, {text}, btn));
+    return true;
+  }
+  if ((b = on("data-cl-del"))) {
+    const item = CL.items.find((i) => i.id === +b.dataset.clDel);
+    if (await confirmBox(`Удалить пункт «${item.text}»?`)) await clAct(`/items/${item.id}/delete`);
+    return true;
+  }
+  if ((b = on("data-cl-close"))) {
+    const r = await clAct("/close", {}, b);
+    if (r) {
+      tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+      $("#view").insertAdjacentHTML("afterbegin", '<div class="saved">✓ Чек-лист выполнен</div>');
+    }
+    return true;
+  }
+  if (on("data-cl-rename")) {
+    clAsk("Название", CL.title, (title, btn) => clAct("/rename", {title}, btn));
+    return true;
+  }
+  if (on("data-cl-vis")) {
+    const text = CL.public
+      ? "Сделать чек-лист личным? Его будут видеть только автор, назначенный и директор."
+      : "Сделать чек-лист публичным? Его увидят и смогут отмечать все.";
+    if (await confirmBox(text)) await clAct("/visibility", {public: !CL.public});
+    return true;
+  }
+  if (on("data-cl-delete")) {
+    if (await confirmBox(`Удалить чек-лист «${CL.title}» целиком?`)) {
+      const r = await clAct("/delete");
+      if (r) closeView();
+    }
+    return true;
+  }
+  return false;
+}
+
+async function openNewChecklist(pre = null) {
+  CL = null;
+  const items = pre && pre.list ? [...pre.list.items] : [];
+  const p = parts(new Date());
+  openView(`
+    <h2>Новый чек-лист</h2>${preNote(pre)}
+    <form id="cl-new">
+      <div class="field"><label>Название</label>
+        <input name="cl_title" required placeholder="Например: Закупка ${p.day}.${p.month}"></div>
+      <div class="field"><label>Пункты</label>
+        <div class="cl-add"><input id="cl-item" list="cl-suggest" placeholder="Например: молоко 6 л" autocomplete="off">
+          <button class="btn" type="button" id="cl-item-add" aria-label="Добавить">＋</button></div>
+        <ol class="cl-draft" id="cl-draft"></ol>
+        <div class="muted">Enter — добавить пункт. Можно вставить готовый список — по пункту в строке.</div></div>
+      <div class="field"><label>Кому</label>
+        <select name="assignee"><option value="">Без назначения</option>
+          ${USERS.map((u) => `<option value="${u.id}">${u.id === ME.id ? "Себе" : esc(u.name)}</option>`).join("")}
+        </select></div>
+      <label class="check field"><input type="checkbox" name="is_public">
+        <span>Публичный — видят и отмечают все</span></label>
+      <button class="btn main" type="submit">Создать</button>
+    </form>
+    <datalist id="cl-suggest"></datalist>`);
+  fillSuggest();
+  const input = $("#cl-item");
+  const draft = $("#cl-draft");
+  const render = () => (draft.innerHTML = items.map((t, i) =>
+    `<li>${esc(t)} <button type="button" class="btn" data-cl-drop="${i}" aria-label="Убрать">×</button></li>`).join(""));
+  if (pre && pre.list) {
+    $("#cl-new").elements.cl_title.value = pre.list.title;
+    render();
+  }
+  const addFrom = (text) => {
+    text.split("\n").map((s) => s.trim()).filter(Boolean).forEach((s) => items.push(s));
+    input.value = "";
+    render();
+    input.focus();
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addFrom(input.value);
+    }
+  });
+  input.addEventListener("paste", (e) => {
+    const text = e.clipboardData.getData("text");
+    if (text.includes("\n")) {
+      e.preventDefault();
+      addFrom(text);
+    }
+  });
+  $("#cl-item-add").onclick = () => addFrom(input.value);
+  draft.onclick = (e) => {
+    const b = e.target.closest("[data-cl-drop]");
+    if (b) {
+      items.splice(+b.dataset.clDrop, 1);
+      render();
+    }
+  };
+  $("#cl-new").onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (input.value.trim()) addFrom(input.value);
+    const f = ev.target;
+    const btn = f.querySelector("[type=submit]");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const c = await json("api/checklists", {json: {
+        title: f.elements.cl_title.value, items, public: f.elements.is_public.checked,
+        assignee_id: f.elements.assignee.value ? +f.elements.assignee.value : null,
+        inbox_id: pre && pre.id || null,
+      }});
+      SUGGEST = null;
+      tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+      renderChecklist(c);
+    } catch (e) {
+      btn.disabled = false;
+      await alertBox(e.message || String(e));
+    }
+  };
+}
+
+(async () => {
+  if (!initData) throw new Error("Откройте это приложение из Telegram.");
+  ME = await json("api/me");
+  TZ = ME.tz;
+  USERS = await json("api/users");
+  const executorFilter = $("#f-executor");
+  executorFilter.prepend(new Option("Мои", ME.id));
+  for (const user of USERS) {
+    if (user.id !== ME.id) executorFilter.add(new Option(user.name, user.id));
+  }
+  restoreTaskFilters();
+  await reload();
+  // Ссылки из уведомлений и карточек — startapp=task_12; кнопки web_app — ?task=12 / ?checklist=3.
+  const start = (tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+  const q = new URLSearchParams(location.search);
+  const task = start.startsWith("task_") ? start.slice(5) : q.get("task");
+  const checklist = start.startsWith("checklist_") ? start.slice(10) : q.get("checklist");
+  // Кнопки «Задача» / «Список» под сообщением в личке бота — ?inbox=5&as=task|list.
+  const inbox = q.get("inbox");
+  if (task) await openTask(task);
+  else if (checklist) {
+    setTab("checklists");
+    await openChecklist(checklist);
+  } else if (inbox) {
+    const pre = await json("api/inbox/" + encodeURIComponent(inbox)).catch(() => ({gone: true}));
+    if (q.get("as") === "list") {
+      setTab("checklists");
+      await openNewChecklist(pre);
+    } else await openNew(pre);
+  }
+})().catch(showError);
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# Только локальный smoke на Mac (bridge). На proxy-server — deploy/docker/compose.yml.
+services:
+  app:
+    build: .
+    image: ${TASKS_IMAGE:-tasks-bot:local}
+    container_name: tasks-bot-local
+    env_file:
+      - ${TASKS_ENV_FILE:-.env}
+    environment:
+      TASKS_HOST: "0.0.0.0"
+      TASKS_PORT: "8904"
+      TASKS_DB: /data/tasks.db
+      TASKS_BACKUP_DIR: /data/backups
+    ports:
+      - "127.0.0.1:8904:8904"
+    volumes:
+      - ${TASKS_DATA_DIR:-./data}:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8904/', timeout=5)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 25s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
