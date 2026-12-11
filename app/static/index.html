@@ -76,16 +76,21 @@
   th { color: var(--hint); font-weight: normal; }
   h2 { font-size: 1.25rem; margin: 4px 0 8px; }
   .body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 16px; }
-  dl { display: grid; grid-template-columns: fit-content(36%) minmax(0, 1fr);
-       gap: 8px 12px; margin: 0 0 16px; font-size: 1rem; overflow-wrap: anywhere; }
-  dt { color: var(--hint); }
-  dd { min-width: 0; margin: 0; white-space: pre-wrap; }
-  .task-meta { background: var(--bg2); border-radius: 12px; padding: 12px; }
+  .task-meta {
+    display: grid; grid-template-columns: fit-content(48%) minmax(0, 1fr); align-items: baseline;
+    gap: 0 12px; margin: 0 0 16px; padding: 8px 12px; border-radius: 12px; background: var(--bg2);
+    font-size: 0.9375rem; line-height: 1.4; overflow-wrap: anywhere;
+  }
+  .task-meta dt, .task-meta dd { margin: 0; padding-block: 4px; }
+  .task-meta dt { color: var(--hint); }
+  .task-meta dd { min-width: 0; white-space: pre-wrap; }
+  .task-resolution { margin: 0 0 16px; }
+  .task-resolution h3 { margin: 0 0 4px; font-size: 1rem; }
+  .task-resolution p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   #task-schedule { display: block; margin-top: 8px; background: var(--bg); }
-  @container (max-width: 28rem) {
-    .task-meta { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .task-meta dt { font-size: 0.875rem; }
-    .task-meta dd + dt { margin-top: 8px; }
+  @container (max-width: 13.5rem) {
+    .task-meta { grid-template-columns: minmax(0, 1fr); }
+    .task-meta dt { padding-bottom: 0; }
   }
   .log { list-style: none; padding: 0; margin: 0; }
   .log li { padding: 6px 0; border-bottom: 1px solid var(--bg2); font-size: 1rem; }
@@ -185,8 +190,8 @@
   .feed .msg-head { font-size: 0.875rem; color: var(--hint); }
   .feed .msg-head b { color: var(--text); font-weight: 600; }
   .feed .msg-body { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .cmt { display: flex; gap: 8px; align-items: flex-end; }
-  .cmt textarea { min-height: max(44px, 2.75rem); flex: 1; }
+  .cmt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .cmt textarea { min-height: max(86px, 5.375rem); }
   [hidden] { display: none !important; }
 
   /* При крупном шрифте доступная ширина в rem уменьшается. */
@@ -197,7 +202,6 @@
     input[type="datetime-local"] { font-size: min(1rem, 8.5cqi); }
     .due-actions, .chips { grid-template-columns: minmax(0, 1fr); }
     .task-actions > .btn { flex-basis: 100%; }
-    .cmt { flex-direction: column; align-items: stretch; }
     .panel .actions .btn { flex: 1 1 100%; }
   }
 </style>
@@ -700,11 +704,12 @@ const LABELS = {
 };
 // Что спросить перед действием: текст, срок, человека или состав команды.
 const ASK = {
-  fail: ["text", "Почему не выполнена"], reject: ["text", "Причина отказа"], return: ["text", "Что доработать"],
+  fail: ["explanation", "Почему не выполнена"], reject: ["explanation", "Причина отказа"],
+  return: ["explanation", "Что доработать"],
   edit: ["text", "Новый текст задачи"], comment: ["text", "Комментарий"],
   request_due: ["due", "На какой срок перенести"], reschedule: ["due", "Новый срок"],
   reassign: ["user", "Новый исполнитель"],
-  co_reject: ["text", "Причина отказа от участия"], co_done: ["note", "Что сделано (можно не писать)"],
+  co_reject: ["explanation", "Причина отказа от участия"], co_done: ["note", "Что сделано (можно не писать)"],
   team: ["team", "Соисполнители — до двух"],
 };
 const MEMBER_ICON = {new: "⏳", accepted: "🔧", done: "✅"};
@@ -742,6 +747,7 @@ function renderTask(t) {
   const label = t.status === "done" ? "Отчёт" : "Причина";
   const btnLabel = (a) => a === "visibility" ? (t.public ? "🔒 Сделать личной" : "👥 Сделать публичной") : LABELS[a];
   const team = t.team || [];
+  const commentLabel = team.length ? "Написать команде" : "Написать комментарий";
   const buttons = t.can.filter((a) => !["answer_due", "comment"].includes(a)).map((a) =>
     `<button class="btn ${["accept", "done", "co_accept", "co_done"].includes(a) ? "main" : ""} ${a === "cancel" ? "danger" : ""}" data-act="${a}">${btnLabel(a)}</button>`);
   if (t.can.includes("answer_due")) buttons.unshift(`
@@ -764,8 +770,8 @@ function renderTask(t) {
         '<button class="btn" id="task-schedule">Изменить повтор</button>' : ""}</dd>` : ""}
       <dt>Создана</dt><dd>${fmt(t.created_at)}</dd>
       ${t.closed_at ? `<dt>Закрыта</dt><dd>${fmt(t.closed_at)}</dd>` : ""}
-      ${t.resolution ? `<dt>${label}</dt><dd>${esc(t.resolution)}</dd>` : ""}
     </dl>
+    ${t.resolution ? `<section class="task-resolution"><h3>${label}</h3><p>${esc(t.resolution)}</p></section>` : ""}
     <div class="photos" id="photos"></div>
     ${others.length ? `<ul class="files">${others.map((f) => `<li>${esc(f.name || f.kind)}
       <button class="btn" data-send="${f.id}">📎 Прислать в чат</button></li>`).join("")}</ul>
@@ -775,7 +781,7 @@ function renderTask(t) {
     <h2>Обсуждение и история</h2>
     <ul class="feed">${t.events.map(feedItem).join("")}</ul>
     ${t.can.includes("comment") ? `<form class="cmt" id="comment-form">
-      <textarea name="text" rows="2" placeholder="${team.length ? "Написать команде…" : "Написать комментарий…"}"></textarea>
+      <textarea name="text" rows="3" aria-label="${commentLabel}" placeholder="${commentLabel}…"></textarea>
       <button class="btn main" type="submit">Отправить</button></form>` : ""}`);
   if ($("#task-schedule")) $("#task-schedule").onclick = () => showSchedule(t.schedule);
   const cf = $("#comment-form");
@@ -860,10 +866,11 @@ async function discardReport() {
 function askPanel(action) {
   invalidateReport();  // панель заменяет форму отчёта
   const [kind, title] = ASK[action];
+  const requiredText = kind === "text" || kind === "explanation";
   let field = "";
   const taken = [CURRENT.author_id, CURRENT.executor_id];
   const team = CURRENT.team || [];
-  if (kind === "text") field = `<textarea name="value" required>${action === "edit" ? esc(CURRENT.text) : ""}</textarea>`;
+  if (requiredText) field = `<textarea name="value" aria-label="${esc(title)}" required>${action === "edit" ? esc(CURRENT.text) : ""}</textarea>`;
   if (kind === "note") field = '<textarea name="value"></textarea>';
   if (kind === "due") field = dueField();
   if (kind === "user") {
@@ -882,17 +889,18 @@ function askPanel(action) {
       <div class="actions"><button class="btn main" type="submit">${["edit", "reschedule", "reassign", "team"].includes(action) ? "Сохранить" : LABELS[action].replace(/^\S+ /, "")}</button>
       <button class="btn" type="button" data-close>Отмена</button></div>
     </form>`;
-  if (kind === "team") linkCoSelects($("#ask"));
-  $("#ask").onsubmit = (ev) => {
+  const f = $("#ask");
+  if (kind === "team") linkCoSelects(f);
+  f.onsubmit = (ev) => {
     ev.preventDefault();
-    const f = ev.target;
     const btn = f.querySelector("[type=submit]");
-    if (kind === "text" || kind === "note") act(action, {text: f.value.value}, btn);
+    if (requiredText || kind === "note") act(action, {text: f.value.value}, btn);
     if (kind === "due") act(action, {due_at: f.due.value}, btn);
     if (kind === "user") act(action, {executor_id: +f.value.value, keep: !!(f.keep && f.keep.checked)}, btn);
     if (kind === "team") act(action, {ids: coIds(f)}, btn);
   };
-  $("#panel").scrollIntoView({behavior: "smooth"});
+  if (kind === "explanation") f.value.focus();
+  else $("#panel").scrollIntoView({behavior: "smooth"});
 }
 
 // --- отчёт ---
@@ -942,7 +950,7 @@ function openReport() {
   $("#panel").innerHTML = `
     <form class="panel" id="report">
       <h2>Отчёт</h2>
-      <div class="field"><textarea name="text" placeholder="Что сделано"></textarea></div>
+      <div class="field"><textarea name="text" aria-label="Что сделано" placeholder="Что сделано"></textarea></div>
       <div class="field"><label>Фото и файлы</label>
         <input type="file" name="files" multiple accept="image/*,video/*,application/pdf,*/*"></div>
       <ul class="files" id="files"></ul>
@@ -993,7 +1001,7 @@ function openReport() {
       `Свою часть не отметили: ${waiting.map((m) => m.name).join(", ")}. Закрыть задачу всё равно?`))) return;
     act("done", {text: form.text.value, parts: PARTS}, form.querySelector("[type=submit]"));
   };
-  $("#panel").scrollIntoView({behavior: "smooth"});
+  form.text.focus();
 }
 
 // --- события ---
@@ -1004,6 +1012,22 @@ document.addEventListener("click", async (ev) => {
   if (row) return openTask(row.dataset.id).catch(showError);
   if (ev.target.closest(".back")) return closeView();
   if (ev.target.closest("#new")) return (tab === "checklists" ? openNewChecklist() : openNew()).catch(showError);
+  // Фокус поля отчёта ставится в обработчике нажатия, до первого await.
+  const b = ev.target.closest("[data-act]");
+  if (b) {
+    const a = b.dataset.act;
+    if (a === "accept" || a === "co_accept" || a === "co_undo") return act(a);
+    if (a === "answer_due") return act("answer_due", {ok: !!b.dataset.ok});
+    if (a === "cancel") return (await confirmBox(`Отменить задачу #${CURRENT.id}?`)) && act("cancel");
+    if (a === "done") return openReport();
+    if (a === "visibility") {
+      const text = CURRENT.public
+        ? `Сделать задачу #${CURRENT.id} личной? Карточка исчезнет из группы, задачу будут видеть только автор, исполнитель и директор.`
+        : `Сделать задачу #${CURRENT.id} публичной? Её увидят все, карточка появится в группе.`;
+      return (await confirmBox(text)) && act("visibility", {public: !CURRENT.public}, b);
+    }
+    return askPanel(a);
+  }
   if (await checklistClick(ev)) return;
   if (ev.target.closest("[data-close]")) {
     await discardReport();
@@ -1039,21 +1063,6 @@ document.addEventListener("click", async (ev) => {
     due.value = chip.dataset.due;
     due.dispatchEvent(new Event("input", {bubbles: true}));
     return;
-  }
-  const b = ev.target.closest("[data-act]");
-  if (b) {
-    const a = b.dataset.act;
-    if (a === "accept" || a === "co_accept" || a === "co_undo") return act(a);
-    if (a === "answer_due") return act("answer_due", {ok: !!b.dataset.ok});
-    if (a === "cancel") return (await confirmBox(`Отменить задачу #${CURRENT.id}?`)) && act("cancel");
-    if (a === "done") return openReport();
-    if (a === "visibility") {
-      const text = CURRENT.public
-        ? `Сделать задачу #${CURRENT.id} личной? Карточка исчезнет из группы, задачу будут видеть только автор, исполнитель и директор.`
-        : `Сделать задачу #${CURRENT.id} публичной? Её увидят все, карточка появится в группе.`;
-      return (await confirmBox(text)) && act("visibility", {public: !CURRENT.public}, b);
-    }
-    return askPanel(a);
   }
   const t = ev.target.closest("[data-tab]");
   if (t) {

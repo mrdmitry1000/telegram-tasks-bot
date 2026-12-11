@@ -86,7 +86,7 @@ async def main():
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(channel="chrome")
-        for scenario in ("normal", "double", "cross", "close_early", "late_upload"):
+        for scenario in ("normal", "explanations", "double", "cross", "close_early", "late_upload"):
             api = Api()
             page = await browser.new_page()
             await page.route("https://telegram.org/**", lambda r: r.fulfill(body="", content_type="text/javascript"))
@@ -96,10 +96,23 @@ async def main():
             await page.wait_for_function("typeof ME !== 'undefined' && ME !== null")
 
             if scenario == "normal":
+                api.parts_delay[101] = 0.3
                 await page.evaluate("openTask(101)")
-                await page.evaluate("openReport()")
-                await page.wait_for_timeout(200)
+                await page.click("[data-act=done]")
+                check("курсор сразу в поле отчёта", await page.locator("#report textarea").evaluate(
+                    "(field) => field === document.activeElement"), True)
+                await page.locator("#files li").wait_for()
                 check("обычное открытие", await state(page), {"parts": [1010], "rows": 1, "form": True})
+
+            elif scenario == "explanations":
+                actions = ["fail", "reject", "return", "co_reject", "co_done"]
+                await page.evaluate("renderTask", {**task(101), "can": actions})
+                for action in actions:
+                    await page.locator(f"[data-act={action}]").click()
+                    check(f"фокус поля ({action})", await page.locator("#ask textarea").evaluate(
+                        "(field) => field === document.activeElement"), action != "co_done")
+                    await page.locator("#ask [data-close]").click()
+                    await page.locator("#ask").wait_for(state="detached")
 
             elif scenario == "double":
                 api.parts_delay[101] = 0.3

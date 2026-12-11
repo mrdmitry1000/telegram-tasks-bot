@@ -135,7 +135,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://tasks.example.org/tasks/api/me
 резервными копиями. Контейнер будет работать с исходной базой.
 
 ~~~bash
-test -s /var/lib/tasks-bot/tasks.db &&
+sudo -u tasks-bot test -s /var/lib/tasks-bot/tasks.db &&
   sudo -u tasks-bot python3 - <<'PY'
 import os
 import sqlite3
