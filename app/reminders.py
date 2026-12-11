@@ -7,10 +7,12 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from html import escape
+from urllib.parse import quote
 
-from aiogram.types import FSInputFile
+from aiohttp import ClientError
+from aiogram.types import FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup
 
-from . import backup, inbox, recurring, rules, service, settings
+from . import backup, inbox, recurring, releases, rules, service, settings
 from .bot import views
 from .bot.common import Ctx, deliver, refresh_card, settle
 from .timeutil import fmt, in_quiet, now, parse_hhmm, to_db
@@ -55,6 +57,33 @@ async def tick(ctx: Ctx):
     await due_reached(ctx)
     await nag_unaccepted(ctx)
     await nag_members(ctx)
+    await maybe_release_notice(ctx, local)
+
+
+async def maybe_release_notice(ctx: Ctx, local: datetime):
+    revision = ctx.cfg.release_revision
+    conn = ctx.conn
+    if not revision or not service.admins(conn) or not _mark(conn, f"release_checked:{local.date()}"):
+        return
+    try:
+        tag = await releases.newer_release(revision)
+    except (ClientError, TimeoutError, ValueError):
+        log.warning("Не удалось проверить релиз GitHub. Следующая проверка завтра.")
+        return
+    if not tag:
+        return
+    instructions = f"{releases.REPOSITORY}/blob/main/deploy/docker/README.md"
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Что изменилось", url=f"{releases.REPOSITORY}/releases/tag/{tag}"),
+        InlineKeyboardButton(text="Как обновить", url=f"{instructions}#{quote('обновление')}"),
+    ]])
+    text = f"Доступно обновление бота задач <code>{tag.removeprefix('docker-')}</code>."
+    for admin in service.admins(conn):
+        uid = admin["id"]
+        key = f"release_sent:{tag}:{uid}"
+        if not _marked(conn, key) and service.is_admin(service.get_user(conn, uid)):
+            if await deliver(ctx, uid, text, kb):
+                _mark(conn, key)
 
 
 def issue_recurring(conn, local):

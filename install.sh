@@ -4,12 +4,16 @@
 install_from_release() (
   set -euo pipefail
 
+  if (( $# > 1 )); then
+    printf 'Использование: bash install.sh [--check | --update]\n' >&2
+    exit 2
+  fi
   case "${1:-}" in
     --help)
-      printf 'Использование: bash install.sh [--check]\n'
+      printf 'Использование: bash install.sh [--check | --update]\n'
       exit 0
       ;;
-    --check)
+    --check|--update)
       exec 3</dev/null
       ;;
     '')
@@ -19,7 +23,7 @@ install_from_release() (
       fi
       ;;
     *)
-      printf 'Использование: bash install.sh [--check]\n' >&2
+      printf 'Использование: bash install.sh [--check | --update]\n' >&2
       exit 2
       ;;
   esac

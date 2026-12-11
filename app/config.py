@@ -17,6 +17,7 @@ class Config:
     webapp_url: str | None   # https://…/tasks/ — для кнопки Mini App в личке
     webapp_name: str | None  # короткое имя из BotFather /newapp — для ссылок из группы
     backup_dir: str
+    release_revision: str | None = None  # SHA коммита, из которого собран образ
 
 
 def load() -> Config:
@@ -37,4 +38,5 @@ def load() -> Config:
         webapp_name=os.environ.get("TASKS_WEBAPP_NAME", "").strip() or None,
         backup_dir=os.environ.get("TASKS_BACKUP_DIR")
         or os.path.join(os.path.dirname(os.path.abspath(db_path)), "tasks-backups"),
+        release_revision=os.environ.get("TASKS_RELEASE_REVISION") or None,
     )

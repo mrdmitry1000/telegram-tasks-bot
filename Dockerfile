@@ -13,7 +13,8 @@ RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
 
 COPY app ./app
 
-ENV PYTHONUNBUFFERED=1
+ARG TASKS_RELEASE_REVISION
+ENV PYTHONUNBUFFERED=1 TASKS_RELEASE_REVISION=${TASKS_RELEASE_REVISION}
 
 EXPOSE 8904
 CMD ["python", "-m", "app"]

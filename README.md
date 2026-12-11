@@ -25,6 +25,17 @@ curl -fsSL https://raw.githubusercontent.com/mrdmitry1000/telegram-tasks-bot/mai
 [Инструкция для сотрудников](ИНСТРУКЦИЯ.md) · [Инструкция администратора](ADMIN.md) ·
 [Архитектура и запуск тестов](DEVELOPMENT.md)
 
+## Обновить Docker-установку
+
+В SSH-сессии VPS выполните команду. Установщик использует доступ `sudo`.
+
+~~~bash
+curl -fsSL https://raw.githubusercontent.com/mrdmitry1000/telegram-tasks-bot/main/install.sh | bash -s -- --update
+~~~
+
+Бот сообщает администратору в личку о новой версии. Команду обновления
+администратор запускает сам. [Что происходит при обновлении](deploy/docker/README.md#обновление)
+
 ## Сообщить о проблеме
 
 В [GitHub Issues](https://github.com/mrdmitry1000/telegram-tasks-bot/issues)

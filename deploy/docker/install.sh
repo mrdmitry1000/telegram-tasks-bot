@@ -6,14 +6,14 @@ umask 077
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 
 if [[ "${1:-}" == --help ]]; then
-  printf 'Использование: sudo bash %s [--check | образ GHCR с тегом или digest]\n' "$0"
+  printf 'Использование: sudo bash %s [--check | --update] [образ GHCR]\n' "$0"
   exit 0
 fi
-check_only=false
-if [[ "${1:-}" == --check ]]; then
-  check_only=true
-  shift
-fi
+mode=install
+case "${1:-}" in
+  --check) mode=check; shift ;;
+  --update) mode=update; shift ;;
+esac
 (( EUID == 0 && $# <= 1 )) || fail 'Запустите установщик через sudo.'
 . /etc/os-release
 arch=$(dpkg --print-architecture)
@@ -90,24 +90,36 @@ if [[ "$legacy_unit" != not-found ]]; then
     printf 'Найдена остановленная служба systemd для tasks-bot.\n'
   fi
 fi
-if [[ -n "$bot_sockets" ]]; then
-  printf 'Порт 8904 занят. Для установки его нужно освободить.\n'
+if [[ -n "$bot_sockets" && "$mode" != update ]]; then
+  printf 'Порт 8904 занят. Для обновления уже установленного контейнера используйте --update.\n'
 fi
-[[ "$check_only" == false ]] || exit 0
+[[ "$mode" != check ]] || exit 0
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 exec 9>/run/lock/tasks-bot-docker.lock
 flock -n 9 || fail 'Установка бота уже идёт.'
-if systemctl is-active --quiet tasks-bot.service || systemctl is-enabled --quiet tasks-bot.service ||
-   [[ -n $(ss -H -ltn 'sport = :8904') ]]; then
-  fail 'Прежняя служба работает или включена в автозапуск либо порт 8904 уже занят.'
+if systemctl is-active --quiet tasks-bot.service || systemctl is-enabled --quiet tasks-bot.service; then
+  fail 'Прежняя служба tasks-bot работает или включена в автозапуск.'
+fi
+if [[ "$mode" == update ]]; then
+  [[ -f "$project/compose.yml" && ! -L "$project/compose.yml" &&
+     -f "$project/.env" && ! -L "$project/.env" && -f "$env_file" && -s "$data/tasks.db" ]] ||
+    fail 'Для обновления нужна существующая Docker-установка бота с настройками и базой.'
+  [[ "$docker_found" == true ]] && id tasks-bot >/dev/null 2>&1 ||
+    fail 'Для обновления нужны Docker и пользователь tasks-bot существующей установки.'
+else
+  [[ ! -f "$project/compose.yml" || ! -f "$project/.env" || ! -s "$data/tasks.db" ]] ||
+    fail 'Бот уже установлен через Docker. Для обновления добавьте --update.'
+  [[ -z $(ss -H -ltn 'sport = :8904') ]] || fail 'Порт 8904 уже занят.'
 fi
 if [[ "$docker_found" == true && -z "$compose_version" ]]; then
   fail 'Установите Docker Compose для существующего Docker и повторите.'
 fi
 
 caddy_mode=existing
-if [[ "$caddy_found" == true ]]; then
+if [[ "$mode" == update ]]; then
+  printf 'Обновляем образ бота с существующими настройками Docker и HTTPS.\n'
+elif [[ "$caddy_found" == true ]]; then
   if [[ "$caddy_state" != active ]]; then
     [[ -f "$caddyfile" ]] && grep -Fxq '# Managed by telegram-tasks-bot' "$caddyfile" ||
       fail 'Caddy установлен, но не запущен. Проверьте его службу перед повтором.'
@@ -119,7 +131,9 @@ else
   caddy_mode=new
 fi
 
-install -d -m 0700 "$config"
+if [[ "$mode" != update ]]; then
+  install -d -m 0700 "$config"
+fi
 if [[ ! -f "$env_file" ]]; then
   [[ -t 0 ]] || fail 'Для ввода настроек нужна интерактивная SSH-сессия.'
   read -r -p 'HTTPS-домен Mini App: ' domain
@@ -171,11 +185,115 @@ if ! id tasks-bot >/dev/null 2>&1; then
 fi
 uid=$(id -u tasks-bot)
 gid=$(id -g tasks-bot)
-install -d -m 0700 -o "$uid" -g "$gid" "$data" "$data/backups"
+if [[ "$mode" != update ]]; then
+  install -d -m 0700 -o "$uid" -g "$gid" "$data" "$data/backups"
+fi
 runuser -u tasks-bot -- test -w "$data" || fail 'Пользователь tasks-bot не может писать в каталог базы.'
 
 unset DOCKER_CONTEXT DOCKER_HOST
 docker_local() { docker --host unix:///var/run/docker.sock "$@"; }
+
+webapp_healthy() {
+  local local_sha public_sha status attempt
+  local_sha=$(curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:8904/ | sha256sum) || return 1
+  for attempt in {1..12}; do
+    public_sha=$(curl -fsS --max-time 6 "$url" | sha256sum) || public_sha=
+    status=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "${url}api/me") || status=
+    if [[ "$public_sha" == "$local_sha" && "$status" == 401 ]]; then
+      return 0
+    fi
+    sleep 3
+  done
+  return 1
+}
+
+snapshot_db() {
+  runuser -u tasks-bot -- python3 - "$data" <<'PYTHON'
+import os
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+from tempfile import mkstemp
+
+data = Path(sys.argv[1])
+directory = data / "deploy-backups"
+directory.mkdir(mode=0o700, exist_ok=True)
+fd, filename = mkstemp(prefix="before-update-", suffix=".db", dir=directory)
+os.close(fd)
+snapshot = Path(filename)
+try:
+    with closing(sqlite3.connect((data / "tasks.db").as_uri() + "?mode=ro", uri=True)) as source:
+        with closing(sqlite3.connect(snapshot)) as target:
+            source.backup(target)
+            if target.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                raise RuntimeError("Снимок не прошёл проверку SQLite")
+except Exception:
+    snapshot.unlink()
+    raise
+print(snapshot)
+PYTHON
+}
+
+update_container() (
+  cd "$project"
+  unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES TASKS_IMAGE TASKS_UID TASKS_GID TASKS_ARCH TASKS_ENV_FILE
+  local previous_image running pending previous_env snapshot undo=false
+  previous_image=$(sed -n 's/^TASKS_IMAGE=//p' .env)
+  [[ -n "$previous_image" ]] || fail 'В .env не указан образ установленного бота.'
+  running=$(docker_local compose ps --status running -q app)
+  if [[ -z "$running" && -n $(ss -H -ltn 'sport = :8904') ]]; then
+    fail 'Порт 8904 занят другим процессом.'
+  fi
+  if [[ "$previous_image" == "$runtime_image" && -n "$running" &&
+        $(docker_local inspect --format '{{.Image}}' "$running") == \
+        "$(docker_local image inspect --format '{{.Id}}' "$runtime_image")" ]]; then
+    webapp_healthy || fail 'Эта версия уже запущена. Проверьте маршрут и сертификат Mini App.'
+    printf 'Уже установлена эта версия. Mini App %s\n' "$url"
+    exit 0
+  fi
+  docker_local image inspect "$previous_image" >/dev/null ||
+    fail 'Не найден прежний образ для возврата при сбое обновления.'
+
+  pending=$(mktemp .env.update.XXXXXX)
+  finish_update() {
+    local result=$?
+    trap - EXIT INT TERM HUP
+    if [[ "$undo" == true && -f "$pending" ]]; then
+      printf 'Обновление прервано. Возвращаю предыдущее состояние контейнера.\n' >&2
+      if [[ -n "$running" ]]; then
+        docker_local compose up -d --no-deps --pull never --wait --wait-timeout 90 app ||
+          printf 'Прежний образ не запустился. Снимок базы: %s\n' "$snapshot" >&2
+      else
+        docker_local compose stop app ||
+          printf 'Не удалось остановить контейнер. Проверьте docker compose ps.\n' >&2
+      fi
+    fi
+    rm -f -- "$pending"
+    exit "$result"
+  }
+  trap finish_update EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+
+  sed "s|^TASKS_IMAGE=.*$|TASKS_IMAGE=$runtime_image|" .env > "$pending"
+  docker_local compose --env-file "$pending" config --quiet
+  snapshot=$(snapshot_db) || fail 'Не удалось создать снимок базы. Контейнер ещё не остановлен.'
+  previous_env=$(mktemp .env.before-update.XXXXXX)
+  cp -- .env "$previous_env"
+  printf 'Снимок базы %s\nПредыдущие параметры %s/%s\n' "$snapshot" "$project" "$previous_env"
+
+  undo=true
+  docker_local compose stop app
+  [[ -z $(ss -H -ltn 'sport = :8904') ]] || fail 'После остановки бота порт 8904 остался занят.'
+  docker_local compose --env-file "$pending" up -d --no-deps --pull never --wait --wait-timeout 90 app
+  webapp_healthy || fail 'Mini App не прошла проверку HTTPS после обновления.'
+  mv -T -- "$pending" .env
+  undo=false
+  printf 'Бот обновлён. Mini App %s\n' "$url"
+)
+
 if [[ "$docker_found" == false ]]; then
   [[ ! -e /etc/docker/daemon.json ]] || cmp -s "$here/daemon.json" /etc/docker/daemon.json ||
     fail 'Уже есть отличающийся /etc/docker/daemon.json. Проверьте его перед запуском Docker.'
@@ -211,6 +329,11 @@ else
 fi
 [[ $(docker_local image inspect --format '{{.Os}}/{{.Architecture}}' "$runtime_image") == "linux/$arch" ]] ||
   fail "Не найден образ для linux/$arch."
+
+if [[ "$mode" == update ]]; then
+  update_container
+  exit 0
+fi
 
 install -d -m 0755 "$project"
 install -m 0644 "$here/compose.yml" "$project/compose.yml"
@@ -265,15 +388,9 @@ PY
 fi
 
 docker_local compose up -d --pull never --wait --wait-timeout 90
-local_sha=$(curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:8904/ | sha256sum)
-for attempt in $(seq 1 12); do
-  public_sha=$(curl -fsS --max-time 6 "$url" | sha256sum) || public_sha=
-  status=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "${url}api/me") || status=
-  if [[ "$public_sha" == "$local_sha" && "$status" == 401 ]]; then
-    printf 'Бот установлен. Mini App %s\n' "$url"
-    exit 0
-  fi
-  sleep 3
-done
+if webapp_healthy; then
+  printf 'Бот установлен. Mini App %s\n' "$url"
+  exit 0
+fi
 printf 'Мини-приложение не прошло HTTPS-проверку. Проверьте маршрут Caddy и сертификат. Контейнер доступен локально.\n' >&2
 exit 1
